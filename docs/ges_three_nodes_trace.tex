@@ -1,0 +1,54 @@
+\subsection*{Example: $x_0\to x_1\to x_2$}
+Truth: CPDAG \texttt{x0 - x1, x1 - x2}.
+
+\paragraph{Forward step 1.} Current CPDAG: \texttt{(no edges)}. Valid Insert operators and their score gain:
+\begin{center}\small\begin{tabular}{lr}\toprule operator & score gain\\\midrule
+\texttt{Insert(x1, x2, T=\{\})} & 1464.6\\
+\texttt{Insert(x2, x1, T=\{\})} & 1464.6\\
+\texttt{Insert(x0, x1, T=\{\})} & 1256.8\\
+\texttt{Insert(x1, x0, T=\{\})} & 1256.8\\
+\texttt{Insert(x0, x2, T=\{\})} & 441.3\\
+\texttt{Insert(x2, x0, T=\{\})} & 441.3\\
+\bottomrule\end{tabular}\end{center}
+Applied \texttt{Insert(x1, x2, T=\{\})} (gain 1464.6); new CPDAG: \texttt{x1 - x2}.
+
+\paragraph{Forward step 2.} Current CPDAG: \texttt{x1 - x2}. Valid Insert operators and their score gain:
+\begin{center}\small\begin{tabular}{lr}\toprule operator & score gain\\\midrule
+\texttt{Insert(x0, x1, T=\{\})} & 1256.8\\
+\texttt{Insert(x1, x0, T=\{\})} & 1256.8\\
+\texttt{Insert(x0, x1, T=\{x2\})} & 813.1\\
+\texttt{Insert(x0, x2, T=\{\})} & 441.3\\
+\texttt{Insert(x2, x0, T=\{\})} & 441.3\\
+\texttt{Insert(x0, x2, T=\{x1\})} & -2.5\\
+\bottomrule\end{tabular}\end{center}
+Applied \texttt{Insert(x0, x1, T=\{\})} (gain 1256.8); new CPDAG: \texttt{x0 - x1, x1 - x2}.
+
+\paragraph{Backward phase.} Best Delete gain: -1256.8 (not positive), so no edge is removed. Result: \texttt{x0 - x1, x1 - x2}.
+
+\subsection*{Example: $x_0\to x_1\leftarrow x_2$}
+Truth: CPDAG \texttt{x0 -> x1, x2 -> x1}.
+
+\paragraph{Forward step 1.} Current CPDAG: \texttt{(no edges)}. Valid Insert operators and their score gain:
+\begin{center}\small\begin{tabular}{lr}\toprule operator & score gain\\\midrule
+\texttt{Insert(x1, x2, T=\{\})} & 1065.8\\
+\texttt{Insert(x2, x1, T=\{\})} & 1065.8\\
+\texttt{Insert(x1, x0, T=\{\})} & 718.5\\
+\texttt{Insert(x0, x1, T=\{\})} & 718.5\\
+\texttt{Insert(x0, x2, T=\{\})} & -3.8\\
+\texttt{Insert(x2, x0, T=\{\})} & -3.8\\
+\bottomrule\end{tabular}\end{center}
+Applied \texttt{Insert(x1, x2, T=\{\})} (gain 1065.8); new CPDAG: \texttt{x1 - x2}.
+
+\paragraph{Forward step 2.} Current CPDAG: \texttt{x1 - x2}. Valid Insert operators and their score gain:
+\begin{center}\small\begin{tabular}{lr}\toprule operator & score gain\\\midrule
+\texttt{Insert(x0, x1, T=\{x2\})} & 1161.1\\
+\texttt{Insert(x1, x0, T=\{\})} & 718.5\\
+\texttt{Insert(x0, x1, T=\{\})} & 718.5\\
+\texttt{Insert(x0, x2, T=\{x1\})} & 438.9\\
+\texttt{Insert(x0, x2, T=\{\})} & -3.8\\
+\texttt{Insert(x2, x0, T=\{\})} & -3.8\\
+\bottomrule\end{tabular}\end{center}
+Applied \texttt{Insert(x0, x1, T=\{x2\})} (gain 1161.1); new CPDAG: \texttt{x0 -> x1, x2 -> x1}.
+
+\paragraph{Backward phase.} Best Delete gain: -1161.1 (not positive), so no edge is removed. Result: \texttt{x0 -> x1, x2 -> x1}.
+

@@ -1,0 +1,49 @@
+\subsection*{Example PC-1: the collider $x_0\to x_1\leftarrow x_2$}
+\begin{center}\small\begin{tabular}{lrrl}\toprule test & $\hat\rho$ & $p$-value & decision at $\alpha=0.01$\\\midrule
+x0 $\perp\!\!\!\perp$ x1 $\mid$ $\emptyset$ & 0.504 & $<10^{-10}$ & dependent\\
+x1 $\perp\!\!\!\perp$ x2 $\mid$ $\emptyset$ & 0.586 & $<10^{-10}$ & dependent\\
+x0 $\perp\!\!\!\perp$ x2 $\mid$ $\emptyset$ & 0.001 & 0.927 & independent\\
+x0 $\perp\!\!\!\perp$ x2 $\mid$ $\{x1\}$ & -0.419 & $<10^{-10}$ & dependent\\
+x0 $\perp\!\!\!\perp$ x1 $\mid$ $\{x2\}$ & 0.620 & $<10^{-10}$ & dependent\\
+x1 $\perp\!\!\!\perp$ x2 $\mid$ $\{x0\}$ & 0.677 & $<10^{-10}$ & dependent\\
+\bottomrule\end{tabular}\end{center}
+\begin{enumerate}[leftmargin=*]
+\item \textbf{skeleton}: l=0: x0 $\perp\!\!\!\perp$ x2 | \{\}: remove x0 - x2
+\item \textbf{v-structure}: x0 - x1 - x2 unshielded, x1 not in sepset: x0 -> x1 <- x2
+\end{enumerate}
+Result: \texttt{x0 -> x1, x2 -> x1}; true CPDAG: \texttt{x0 -> x1, x2 -> x1}.
+
+\subsection*{Example PC-2: the collider with a child, $x_0\to x_1\leftarrow x_2,\ x_1\to x_3$}
+\begin{enumerate}[leftmargin=*]
+\item \textbf{skeleton}: l=0: x0 $\perp\!\!\!\perp$ x2 | \{\}: remove x0 - x2
+\item \textbf{skeleton}: l=1: x0 $\perp\!\!\!\perp$ x3 | \{x1\}: remove x0 - x3
+\item \textbf{skeleton}: l=1: x2 $\perp\!\!\!\perp$ x3 | \{x1\}: remove x2 - x3
+\item \textbf{v-structure}: x0 - x1 - x2 unshielded, x1 not in sepset: x0 -> x1 <- x2
+\end{enumerate}
+Result after Meek's rules: \texttt{x0 -> x1, x2 -> x1, x1 -> x3}; true CPDAG: \texttt{x0 -> x1, x2 -> x1, x1 -> x3}. The edge $x_1 - x_3$ was oriented by rule R1 (it would otherwise create the new v-structure $x_0\to x_1\leftarrow x_3$).
+
+\subsection*{Example FCI-1: the same data, no latent variable}
+\begin{enumerate}[leftmargin=*]
+\item \textbf{skeleton}: l=0: x0 $\perp\!\!\!\perp$ x2 | \{\}: remove x0 - x2
+\item \textbf{skeleton}: l=1: x0 $\perp\!\!\!\perp$ x3 | \{x1\}: remove x0 - x3
+\item \textbf{skeleton}: l=1: x2 $\perp\!\!\!\perp$ x3 | \{x1\}: remove x2 - x3
+\item \textbf{R0}: first orientation: x0 o-> x1, x1 <-o x2, x1 o-o x3
+\item \textbf{R0}: after the possible-d-sep step: x0 o-> x1, x1 <-o x2, x1 o-o x3
+\item \textbf{R1}: now x0 o-> x1, x1 <-o x2, x1 --> x3
+\end{enumerate}
+PAG: \texttt{x0 o-> x1, x1 <-o x2, x1 --> x3}.
+
+\subsection*{Example FCI-2: a latent confounder, $x_0\to x_1\leftarrow L\to x_2$ with $L$ not observed}
+\begin{center}\small\begin{tabular}{lrrl}\toprule test & $\hat\rho$ & $p$-value & decision at $\alpha=0.01$\\\midrule
+x0 $\perp\!\!\!\perp$ x1 $\mid$ $\emptyset$ & 0.515 & $<10^{-10}$ & dependent\\
+x1 $\perp\!\!\!\perp$ x2 $\mid$ $\emptyset$ & 0.372 & $<10^{-10}$ & dependent\\
+x0 $\perp\!\!\!\perp$ x2 $\mid$ $\emptyset$ & 0.000 & 0.986 & independent\\
+x0 $\perp\!\!\!\perp$ x2 $\mid$ $\{x1\}$ & -0.241 & $<10^{-10}$ & dependent\\
+\bottomrule\end{tabular}\end{center}
+\begin{enumerate}[leftmargin=*]
+\item \textbf{skeleton}: l=0: x0 $\perp\!\!\!\perp$ x2 | \{\}: remove x0 - x2
+\item \textbf{R0}: first orientation: x0 o-> x1, x1 <-o x2
+\item \textbf{R0}: after the possible-d-sep step: x0 o-> x1, x1 <-o x2
+\end{enumerate}
+PAG: \texttt{x0 o-> x1, x1 <-o x2}. The circle at $x_2$ on the edge $x_1 \leftarrow\!\!\circ\, x_2$ stays: the data cannot say whether $x_2\to x_1$ or $x_2\leftrightarrow x_1$ (a latent common cause); here the truth is the second.
+

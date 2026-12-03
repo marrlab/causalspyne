@@ -1,0 +1,54 @@
+\documentclass[11pt]{article}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb,booktabs,hyperref,enumitem}
+\title{Greedy equivalence search, step by step\\\large with the implementation in \texttt{causalspyne.algorithms}}
+\date{}
+\begin{document}\maketitle
+
+\section{The problem}
+Observational data of a linear Gaussian model cannot distinguish DAGs that have the same skeleton and the same v-structures $a\to c\leftarrow b$ ($a,b$ not adjacent): they form a \emph{Markov equivalence class}. For three nodes, $x_0\to x_1\to x_2$, $x_0\leftarrow x_1\to x_2$ and $x_0\leftarrow x_1\leftarrow x_2$ are one class, while the collider $x_0\to x_1\leftarrow x_2$ is a class of its own. A class is drawn as a \emph{CPDAG}: an edge is directed if all members agree on its direction, and undirected otherwise. The chain class is $x_0 - x_1 - x_2$, the collider class is $x_0\to x_1\leftarrow x_2$.
+
+\emph{Greedy equivalence search} (GES, Chickering 2002) searches over CPDAGs rather than DAGs, so that equivalent DAGs are never compared separately.
+
+\section{The score}
+We use the Gaussian BIC. With the sample covariance, node $y$ and parent set $\mathrm{pa}$ get the local score
+\begin{equation}
+  s(y,\mathrm{pa})=-\tfrac n2\log\hat\sigma^2_{y\mid\mathrm{pa}}-\tfrac12|\mathrm{pa}|\log n,
+\end{equation}
+where $\hat\sigma^2_{y\mid\mathrm{pa}}$ is the residual variance of the regression of $y$ on $\mathrm{pa}$ (function \texttt{bic\_local\_score}). The score of a DAG is the sum over nodes. It is \emph{decomposable} (adding an edge into $y$ changes only $s(y,\cdot)$) and \emph{score equivalent} (equivalent DAGs have the same score), which is what allows a search over classes.
+
+\section{The two phases}
+Start from the empty graph.
+\begin{description}[leftmargin=1em]
+\item[Forward phase.] Among all valid operators $\mathrm{Insert}(X,Y,T)$ apply the one with the largest positive score gain; repeat until no gain is positive. $\mathrm{Insert}(X,Y,T)$ requires $X,Y$ not adjacent and a set $T$ of undirected neighbours of $Y$ that are not adjacent to $X$; it adds $X\to Y$ and orients $t - Y$ into $t\to Y$ for $t\in T$.
+\item[Backward phase.] The same with $\mathrm{Delete}(X,Y,H)$, which removes the edge between $X$ and $Y$ ($H$ a subset of the common neighbours) and orients $Y\to h$, and $X\to h$ where $X-h$.
+\end{description}
+Let $\mathrm{NA}$ be the set of undirected neighbours of $Y$ that are adjacent to $X$. \emph{Validity} (Chickering, Theorems 15 and 17): for Insert, $\mathrm{NA}\cup T$ is a clique and every semi-directed path from $Y$ to $X$ (edges directed forward or undirected) contains a node of $\mathrm{NA}\cup T$, which makes sure the result is a DAG class; for Delete, $\mathrm{NA}\setminus H$ is a clique. \emph{Score gain} (only the local score of $Y$ changes), with $S=\mathrm{NA}\cup T$ and $\mathrm{Pa}_Y$ the directed parents of $Y$:
+\begin{align}
+  \Delta_{\mathrm{Insert}}&=s(Y,S\cup \mathrm{Pa}_Y\cup\{X\})-s(Y,S\cup \mathrm{Pa}_Y),\\
+  \Delta_{\mathrm{Delete}}&=s(Y,(\mathrm{NA}\setminus H)\cup(\mathrm{Pa}_Y\setminus\{X\}))-s(Y,(\mathrm{NA}\setminus H)\cup \mathrm{Pa}_Y\cup\{X\}).
+\end{align}
+After each operator the resulting partially directed graph is converted to the CPDAG of its class (\texttt{pdag\_to\_cpdag}: find a DAG extension by the algorithm of Dor and Tarsi, then keep the skeleton, orient the v-structures and close under Meek's rules R1--R3, \texttt{dag\_to\_cpdag}).
+
+\section{Three nodes, by hand and by code}
+Data: $n=5000$ samples of a linear Gaussian model with unit noise, edge weights $0.8$ and $0.7$ (chain) or $0.8$ and $0.9$ (collider). Everything below is produced by \texttt{examples/ges\_three\_nodes.py}, which writes the numbers into the file included here. Note that $\mathrm{Insert}(x_1,x_2)$ and $\mathrm{Insert}(x_2,x_1)$ have the same gain: as long as no other edge exists the two directions are equivalent, which is exactly why the search works on classes.
+\input{ges_three_nodes_trace}
+
+\section{What to see}
+\begin{itemize}
+\item \emph{Chain.} After the first edge the algorithm considers adding $x_0$ either as $x_0 - x_1$ (gain $1256.8$) or as a collider $x_0\to x_1\leftarrow x_2$ ($T=\{x_2\}$, gain $813.1$). The collider would force a conditional dependence that the data do not show, so the undirected edge wins and the final class is $x_0-x_1-x_2$. The direction cannot be learned from this data.
+\item \emph{Collider.} After $x_1-x_2$ the best operator is $\mathrm{Insert}(x_0,x_1,T=\{x_2\})$ with a gain larger than adding the edge undirected, because the data show $x_0\not\!\perp x_2\mid x_1$ and $x_0\perp x_2$. It orients both edges into $x_1$.
+\item \emph{Backward phase.} Every Delete has a negative gain here, so nothing is removed. With more variables, edges that were useful early (before their causes were added) are removed here.
+\end{itemize}
+
+\section{Using the code}
+\begin{verbatim}
+from causalspyne.algorithms import ges, dag_to_cpdag, cpdag_to_string
+cpdag, steps = ges(X, verbose=True)        # X: [n, d] data, or ges(cov=S, n=n)
+print(cpdag_to_string(cpdag))               # e.g. "x0 -> x1, x2 -> x1"
+for s in steps: print(s.phase, s.operator, s.delta)
+\end{verbatim}
+Convention: \texttt{A[i,j]=1, A[j,i]=0} is $i\to j$; both $1$ is $i - j$. Tests: \texttt{tests/test\_ges.py} (CPDAG of chain and collider, DAG extension, GES on the three three-node classes and on independent data). On $30$ random five-node DAGs with $n=5000$ the exact CPDAG was recovered in $24$ cases; GES is consistent, not exact in finite samples.
+
+\paragraph{Reference.} D.\,M. Chickering, \emph{Optimal structure identification with greedy search}, Journal of Machine Learning Research 3 (2002) 507--554.
+\end{document}
