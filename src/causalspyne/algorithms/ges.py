@@ -11,6 +11,7 @@ import itertools
 from dataclasses import dataclass
 
 import numpy as np
+from scipy.special import gammaln
 
 from causalspyne.algorithms.pdag import (parents, neighbours, adjacent, pdag_to_cpdag, cpdag_to_string)
 
@@ -25,6 +26,36 @@ def bic_local_score(cov, n, y, pa, penalty=1.0):
     else:
         resid = cov[y, y]
     return -0.5 * n * np.log(max(resid, 1e-12)) - penalty * 0.5 * len(pa) * np.log(n)
+
+
+def make_bge_local_score(cov, n, mean=None, alpha_mu=1.0, alpha_w=None):
+    """Bayesian Gaussian equivalent (BGe, Geiger and Heckerman 2002) local score, in the form of Kuipers, Moffa and Heckerman (2014):
+    the log marginal likelihood of node y given parents pa, with a normal-Wishart prior (mean 0, T0 = t I,
+    t = alpha_mu (alpha_w - d - 1) / (alpha_mu + 1)). Terms that do not depend on pa are dropped. It is score equivalent and, with a
+    uniform graph prior, the log posterior up to a constant, so differences of scores are log posterior odds of the two graphs.
+    cov: sample covariance (divisor n); mean: sample mean (default zero, i.e. centred data)."""
+    d = len(cov)
+    alpha_w = d + 2.0 if alpha_w is None else alpha_w
+    mean = np.zeros(d) if mean is None else np.asarray(mean, dtype=float)
+    t = alpha_mu * (alpha_w - d - 1.0) / (alpha_mu + 1.0)
+    R = t * np.eye(d) + n * cov + (alpha_mu * n / (alpha_mu + n)) * np.outer(mean, mean)
+
+    def log_c(l, a):
+        i = np.arange(1, l + 1)
+        return -0.5 * a * l * np.log(2.0) - 0.25 * l * (l - 1) * np.log(np.pi) - gammaln(0.5 * (a + 1 - i)).sum()
+
+    def subset_score(Z):
+        Z, l = sorted(Z), len(Z)
+        if l == 0:
+            return 0.0
+        TZ, RZ = t * np.eye(l), R[np.ix_(Z, Z)]
+        return (0.5 * l * np.log(alpha_mu / (alpha_mu + n)) + log_c(l, alpha_w) - log_c(l, alpha_w + n)
+                + 0.5 * (alpha_w - d + l) * np.linalg.slogdet(TZ)[1] - 0.5 * (alpha_w + n - d + l) * np.linalg.slogdet(RZ)[1])
+
+    def local(cov_, n_, y, pa, penalty=1.0):
+        pa = sorted(pa)
+        return subset_score(pa + [y]) - subset_score(pa)
+    return local
 
 
 @dataclass
@@ -120,12 +151,13 @@ def _best(candidates):
     return max(positive, key=lambda c: c[0]) if positive else None
 
 
-def ges(data=None, cov=None, n=None, penalty=1.0, names=None, verbose=False):
-    """Run GES on data [n, d] (or a covariance matrix `cov` and the sample size `n`). Returns (cpdag, steps): the CPDAG of the
+def ges(data=None, cov=None, n=None, penalty=1.0, names=None, verbose=False, score_name="bic", mean=None):
+    """Run GES on data [n, d] (or a covariance matrix `cov` and the sample size `n`). score_name: "bic" or "bge" (Bayesian score, see make_bge_local_score). Returns (cpdag, steps): the CPDAG of the
     final equivalence class (bool matrix, convention of pdag.py) and the list of GESStep records (one per applied operator)."""
     if cov is None:
         data = np.asarray(data, dtype=float)
-        n, cov = len(data), np.cov(data, rowvar=False, bias=True)
+        n, cov, mean = len(data), np.cov(data, rowvar=False, bias=True), data.mean(0)
+    local_score = bic_local_score if score_name == "bic" else make_bge_local_score(cov, n, mean)
     d = len(cov)
     names = names or [f"x{i}" for i in range(d)]
     cache = {}
@@ -133,7 +165,7 @@ def ges(data=None, cov=None, n=None, penalty=1.0, names=None, verbose=False):
     def score(y, pa):
         key = (y, frozenset(pa))
         if key not in cache:
-            cache[key] = bic_local_score(cov, n, y, pa, penalty)
+            cache[key] = local_score(cov, n, y, pa, penalty)
         return cache[key]
 
     A, steps = np.zeros((d, d), dtype=bool), []

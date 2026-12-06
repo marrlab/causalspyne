@@ -49,3 +49,13 @@ def test_ges_recovers_three_node_classes():
 def test_ges_empty_graph_for_independent_data():
     A, steps = ges(np.random.default_rng(1).standard_normal((2000, 4)))
     assert not A.any() and steps == []
+
+
+def test_bge_recovers_collider_and_chain():
+    rng = np.random.default_rng(0)
+    W = np.zeros((3, 3)); W[0, 1] = W[2, 1] = 0.9
+    A, _ = ges(_sim(W, 500, rng), score_name="bge")
+    assert (A == dag_to_cpdag(W != 0)).all()
+    W = np.zeros((3, 3)); W[0, 1] = W[1, 2] = 0.9
+    A, _ = ges(_sim(W, 500, rng), score_name="bge")
+    assert (A == dag_to_cpdag(W != 0)).all()
